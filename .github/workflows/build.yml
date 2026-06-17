@@ -1,0 +1,58 @@
+
+name: Pipeline project
+
+on:
+  push:
+    branches:
+      - '**'  # écouter tous les push
+  pull_request:
+    branches:
+      - '**'  # écouter toutes les PR
+  workflow_dispatch:
+    inputs:
+      build_maven:
+        description: 'Enabled to build maven'
+        required: false
+        type: boolean
+        default: false
+      build_image:
+        description: 'Enabled to build docker image'
+        required: false
+        type: boolean
+        default: false
+      PRODUCT_RELEASE_VERSION:
+        description: Version du projet à releaser
+        required: false
+        type: string
+        default: ""
+      released:
+        description: Générer release
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+
+  call:
+    uses: bokkyoon/workflow-templates/.github/workflows/template-back-global.yml@main
+    with:
+      docker_owner: 'safadigit'
+      docker_registry: ghcr.io
+      docker_image_name: safapay-client-sdk
+      workflow_file: 'build.yml'
+      environment_approved: 'manual'
+      docker_build: false
+      enabled_verification_changelog: false
+      released: ${{ github.event_name == 'workflow_dispatch' && inputs.released || false }}
+      build_maven: ${{ github.event_name == 'workflow_dispatch' && inputs.build_maven || false }}
+      build_image: false
+      PRODUCT_RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.PRODUCT_RELEASE_VERSION || '' }}
+      TEAMS_WEBHOOK_URL: ${{ vars.TEAMS_WEBHOOK_URL }}
+    secrets:
+      GITHUB_USERNAME: 'kheuss'
+      CUSTOM_GITHUB_TOKEN: ${{ secrets.MAVEN_PAT }}
+      MAVEN_PAT: ${{ secrets.MAVEN_PAT }}
+      docker_registry_user: ${{ github.actor }}
+      docker_registry_password: ${{ secrets.GITHUB_TOKEN }}
+      MAVEN_SETTINGS: ${{ secrets.MAVEN_SETTINGS }}
+
