@@ -1,6 +1,7 @@
 package com.safadigit.payment.client;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -16,6 +17,7 @@ import com.safadigit.payment.client.model.Balance;
 import com.safadigit.payment.client.model.CheckoutRequest;
 import com.safadigit.payment.client.model.CheckoutResponse;
 import com.safadigit.payment.client.model.ProviderCode;
+import com.safadigit.payment.client.model.RefundRequest;
 import com.safadigit.payment.client.model.TransactionStatus;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,6 +102,38 @@ class PaymentClientTest {
         assertThat(balance.amount()).isEqualTo(250000);
         assertThat(balance.currency()).isEqualTo("XOF");
         assertThat(balance.providerCode()).isEqualTo(ProviderCode.ORANGE_MONEY);
+    }
+
+    @Test
+    void shouldRefundWithGeneratedIdempotencyKey() {
+        wireMock.stubFor(post(urlEqualTo("/v1/checkouts/pay-1/refund"))
+                .withHeader("Idempotency-Key", matching(".+"))
+                .withHeader("Authorization", matching("Bearer .+"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("{\"paymentId\":\"rfd-1\",\"status\":\"SUCCEEDED\",\"providerCode\":\"WAVE\","
+                                + "\"providerRef\":\"cos-1\",\"amount\":10000,\"currency\":\"XOF\","
+                                + "\"businessKey\":\"cmd-1\"}")));
+
+        CheckoutResponse response = client.refund("pay-1");
+
+        assertThat(response.paymentId()).isEqualTo("rfd-1");
+        assertThat(response.status()).isEqualTo(TransactionStatus.SUCCEEDED);
+    }
+
+    @Test
+    void shouldRequestPartialRefundViaPayout() {
+        wireMock.stubFor(post(urlEqualTo("/v1/checkouts/pay-1/refund"))
+                .withHeader("Idempotency-Key", matching(".+"))
+                .withRequestBody(equalToJson("{\"amount\":4000,\"viaPayout\":true}"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("{\"paymentId\":\"rfd-2\",\"status\":\"SUCCEEDED\",\"providerCode\":\"WAVE\","
+                                + "\"providerRef\":\"pt-1\",\"amount\":4000,\"currency\":\"XOF\","
+                                + "\"businessKey\":\"cmd-1\"}")));
+
+        CheckoutResponse response = client.refund("pay-1", new RefundRequest(4000L, true));
+
+        assertThat(response.paymentId()).isEqualTo("rfd-2");
+        assertThat(response.amount()).isEqualTo(4000L);
     }
 
     @Test

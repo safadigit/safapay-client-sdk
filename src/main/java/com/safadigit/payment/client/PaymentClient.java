@@ -9,6 +9,7 @@ import com.safadigit.payment.client.model.CheckoutResponse;
 import com.safadigit.payment.client.model.PayoutRequest;
 import com.safadigit.payment.client.model.PayoutResponse;
 import com.safadigit.payment.client.model.ProviderCode;
+import com.safadigit.payment.client.model.RefundRequest;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatusCode;
@@ -47,8 +48,22 @@ public class PaymentClient {
         return get("/v1/checkouts/" + paymentId, CheckoutResponse.class);
     }
 
+    /** Remboursement total (refund natif), cle d'idempotence generee. */
     public CheckoutResponse refund(String paymentId) {
-        return post("/v1/checkouts/" + paymentId + "/refund", null, null, CheckoutResponse.class);
+        return refund(paymentId, null, UUID.randomUUID().toString());
+    }
+
+    /** Remboursement parametre (montant partiel et/ou {@code viaPayout}), cle d'idempotence generee. */
+    public CheckoutResponse refund(String paymentId, RefundRequest request) {
+        return refund(paymentId, request, UUID.randomUUID().toString());
+    }
+
+    /**
+     * Remboursement avec cle d'idempotence explicite : rejouer la meme cle renvoie le meme remboursement
+     * (zero doublon). {@code request} peut etre {@code null} pour un remboursement total natif.
+     */
+    public CheckoutResponse refund(String paymentId, RefundRequest request, String idempotencyKey) {
+        return post("/v1/checkouts/" + paymentId + "/refund", request, idempotencyKey, CheckoutResponse.class);
     }
 
     public PayoutResponse createPayout(PayoutRequest request) {

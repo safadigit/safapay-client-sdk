@@ -46,6 +46,18 @@ class OrderService {
 }
 ```
 
+### Remboursement
+
+```java
+payment.refund(paymentId);                                   // total, refund natif
+payment.refund(paymentId, new RefundRequest(4000L));         // partiel (montant < paye)
+payment.refund(paymentId, new RefundRequest(4000L, true));   // partiel par versement (viaPayout)
+```
+
+`viaPayout=true` rembourse par versement vers le payeur (seule voie pour le partiel Wave ou tout
+remboursement Orange Money) ; sans montant, c'est le restant total. L'`Idempotency-Key` est gere comme
+pour le checkout (surcharge possible) — un rejeu renvoie le meme remboursement.
+
 - `Idempotency-Key` est genere automatiquement (surcharge possible) ; un rejeu ne cree pas de doublon.
 - Le token Keycloak `client_credentials` est obtenu et mis en cache (refresh automatique).
 - Les erreurs transitoires (5xx/429) sont reessayees avec backoff ; les autres sont traduites en
